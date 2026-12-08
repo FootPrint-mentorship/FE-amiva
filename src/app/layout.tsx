@@ -12,6 +12,10 @@ const inter = Inter({
 
 // applicationName/siteName declare the app name "Amiva" explicitly — it must
 // match the OAuth consent screen name for Google brand verification.
+//
+// No canonical here: a canonical set in the root layout is inherited by every
+// page, which told Google that /login, /register and the dashboard were all
+// copies of the home page. Each indexable page sets its own.
 export const metadata: Metadata = {
   metadataBase: new URL("https://tryamiva.com"),
   applicationName: "Amiva",
@@ -21,7 +25,6 @@ export const metadata: Metadata = {
   },
   description:
     "Set one-off or recurring reminders by sending Amiva a WhatsApp message, and get them back on time. Calendar, tasks, lists and memory live in the same chat, with a web dashboard for a bigger view.",
-  alternates: { canonical: "/" },
   openGraph: {
     siteName: "Amiva",
     title: "Amiva | Reminders on WhatsApp",

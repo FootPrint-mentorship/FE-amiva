@@ -34,6 +34,30 @@ function scrubAny(value: unknown): unknown {
   return value;
 }
 
+/**
+ * What the SDK may collect on its own, before the scrubbers above run.
+ * Sentry 11 replaced `sendDefaultPii` with `dataCollection`, and leaving it
+ * unset now collects cookies, request bodies and user info by default. This
+ * is the restrictive baseline that matches the old `sendDefaultPii: false`
+ * (taken from Sentry's 10 to 11 migration guide). Do not loosen it without a
+ * privacy review.
+ */
+const HEADER_DENY = ["forwarded", "-ip", "remote-", "via", "-user"];
+export const SENTRY_DATA_COLLECTION = {
+  userInfo: false,
+  cookies: false,
+  httpHeaders: {
+    request: { deny: HEADER_DENY },
+    response: { deny: HEADER_DENY },
+  },
+  httpBodies: [],
+  urlQueryParams: { deny: HEADER_DENY },
+  genAI: { inputs: false, outputs: false },
+  databaseQueryData: false,
+  queues: false,
+  graphQL: { document: false, variables: false },
+};
+
 /* Sentry's event/breadcrumb types vary per runtime bundle; the scrubbers only
  * touch well-known string carriers, so they take and return plain shapes. */
 

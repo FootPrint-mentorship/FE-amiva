@@ -3,8 +3,8 @@ import { NextIntlClientProvider } from "next-intl";
 import { AppShell } from "./app-shell";
 
 // The dashboard is per-user, authed content — never search-indexable.
-// robots.txt already disallows crawling /app/; this covers URLs Google
-// learned some other way.
+// robots.txt disallows crawling /app/; this covers URLs Google learned some
+// other way.
 export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };

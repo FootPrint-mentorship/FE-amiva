@@ -1,4 +1,4 @@
-import { withSentryConfig } from "@sentry/nextjs";
+import { withSentryConfig } from "@sentry/nextjs/config";
 import createNextIntlPlugin from "next-intl/plugin";
 import type { NextConfig } from "next";
 
@@ -33,7 +33,8 @@ export default withSentryConfig(withNextIntl(nextConfig), {
   silent: !process.env.CI,
   widenClientFileUpload: true,
   // Maps are for Sentry's symbolication only — never served to browsers.
-  sourcemaps: { deleteSourcemapsAfterUpload: true },
-  disableLogger: true,
+  sourcemaps: { delete: true },
+  // Only applies to webpack builds; Turbopack (the Next 16 default) ignores it.
+  webpack: { treeshake: { removeDebugLogging: true } },
   telemetry: false,
 });

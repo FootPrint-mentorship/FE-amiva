@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { X } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Modal } from "@/components/ui/modal";
@@ -263,7 +264,9 @@ export function ReminderModal({
                     title={
                       verified
                         ? undefined
-                        : `Verify your ${c.id === "whatsapp" ? "phone" : "email"} to enable ${c.label}`
+                        : c.id === "whatsapp"
+                          ? "Connect WhatsApp in Settings to enable WhatsApp"
+                          : "Verify your email to enable Email"
                     }
                     onClick={() =>
                       setChans((cur) =>
@@ -280,11 +283,24 @@ export function ReminderModal({
                     )}
                   >
                     {c.label}
-                    {!verified && " (verify first)"}
+                    {!verified && (c.id === "whatsapp" ? " (connect first)" : " (verify first)")}
                   </button>
                 );
               })}
             </div>
+            {!settings.integrations.whatsapp && (
+              // Say where it will land before they save: nothing is sent to
+              // WhatsApp until the chat is linked.
+              <p className="mt-2 text-xs text-ink-muted">
+                WhatsApp is not connected yet, so this reminder will arrive by email.{" "}
+                <Link
+                  href="/app/settings?connect=whatsapp"
+                  className="font-medium text-indigo-900 hover:underline"
+                >
+                  Connect WhatsApp
+                </Link>
+              </p>
+            )}
           </div>
 
           <Field

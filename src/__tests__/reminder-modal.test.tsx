@@ -2,6 +2,7 @@ import { describe, it, expect, vi } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { ReminderModal } from "@/components/domain/reminder-modal";
+import { settingsStore } from "@/lib/stores";
 import type { Reminder } from "@/lib/types";
 
 const isoDate = (offsetDays: number) => {
@@ -85,6 +86,32 @@ describe("ReminderModal — create", () => {
     await userEvent.click(screen.getByRole("button", { name: "Create reminder" }));
     expect(screen.getByRole("alert")).toHaveTextContent(/at least one weekday/);
     expect(onCreate).not.toHaveBeenCalled();
+  });
+});
+
+describe("ReminderModal — WhatsApp not connected", () => {
+  it("says the reminder will arrive by email and links to the connect flow", async () => {
+    settingsStore.set((c) => ({
+      ...c,
+      integrations: { ...c.integrations, whatsapp: false },
+    }));
+    const { onCreate } = renderCreate();
+    expect(screen.getByText(/this reminder will arrive by email/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Connect WhatsApp" })).toHaveAttribute(
+      "href",
+      "/app/settings?connect=whatsapp"
+    );
+    // WhatsApp cannot be picked until the chat is linked; email is the default.
+    expect(screen.getByRole("button", { name: /WhatsApp \(connect first\)/ })).toBeDisabled();
+    await userEvent.type(screen.getByLabelText("Remind me to…"), "Call Ada");
+    fireEvent.change(screen.getByLabelText("Date"), { target: { value: isoDate(1) } });
+    await userEvent.click(screen.getByRole("button", { name: "Create reminder" }));
+    expect(onCreate).toHaveBeenCalledWith(expect.objectContaining({ channels: ["email"] }));
+  });
+
+  it("stays quiet when WhatsApp is connected", () => {
+    renderCreate(); // seed has WhatsApp linked
+    expect(screen.queryByText(/will arrive by email/)).not.toBeInTheDocument();
   });
 });
 

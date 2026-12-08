@@ -53,14 +53,15 @@ import {
 } from "@/lib/data/integrations";
 import {
   listSessions,
-  loadMe,
   revokeSession,
   requestPasswordReset,
   setPassword,
   signOut as endSession,
   type SessionRow,
 } from "@/lib/data/auth";
-import { createLinkCode, unlinkWhatsApp, type LinkCode } from "@/lib/data/linking";
+import { unlinkWhatsApp } from "@/lib/data/linking";
+import { useWhatsAppConnect } from "@/lib/use-whatsapp-connect";
+import { EVENTS, track } from "@/lib/analytics";
 import { PasswordField } from "@/components/ui/password-field";
 import { deleteAccount, privacyOverview, runExport, saveBlob, type DataCount } from "@/lib/data/privacy";
 import { ApiError } from "@/lib/api/client";
@@ -154,42 +155,22 @@ export default function SettingsPage() {
   const [deleting, setDeleting] = useState(false);
   // Web-initiated WhatsApp linking: a minted code + wa.me deep link, shown in
   // a modal that polls until the bot binds the sender's number (§3.2/§11.5).
-  const [waLink, setWaLink] = useState<LinkCode | null>(null);
-  const [waExpired, setWaExpired] = useState(false);
+  // The code, the poll and the expiry live in useWhatsAppConnect, which
+  // onboarding shares.
+  const {
+    link: waLink,
+    expired: waExpired,
+    start: startWhatsAppConnect,
+    cancel: closeWhatsAppConnect,
+  } = useWhatsAppConnect({
+    onLinked: () => {
+      track(EVENTS.whatsappLinked, { via: "settings" });
+      toast("WhatsApp linked — anything you tell Amiva shows up here too.");
+    },
+    onError: () =>
+      toast("Couldn't start linking just now. Please try again.", { tone: "error" }),
+  });
   const { matrix, quietHours } = settings;
-
-  const startWhatsAppConnect = () => {
-    setWaExpired(false);
-    createLinkCode()
-      .then(setWaLink)
-      .catch(() =>
-        toast("Couldn't start linking just now. Please try again.", { tone: "error" })
-      );
-  };
-
-  // While the connect modal waits, poll /users/me until whatsapp_linked flips
-  // (or the code expires). State changes happen in the interval callback, not
-  // the effect body (react-hooks/set-state-in-effect).
-  useEffect(() => {
-    if (!waLink || waExpired) return;
-    const id = window.setInterval(() => {
-      if (new Date(waLink.expires_at).getTime() < Date.now()) {
-        setWaExpired(true);
-        return;
-      }
-      loadMe()
-        .then(() => {
-          if (settingsStore.get().integrations.whatsapp) {
-            setWaLink(null);
-            toast("WhatsApp linked — anything you tell Amiva shows up here too.");
-          }
-        })
-        .catch(() => {
-          /* transient — the next tick retries */
-        });
-    }, 4000);
-    return () => window.clearInterval(id);
-  }, [waLink, waExpired]);
 
   // Google OAuth bounce-back (the API's callback redirects to
   // /app/settings?connected=google[&error=…]) — open the Integrations tab,
@@ -228,7 +209,7 @@ export default function SettingsPage() {
       window.history.replaceState(null, "", "/app/settings");
     }, 0);
     return () => clearTimeout(t);
-  }, []);
+  }, [startWhatsAppConnect]);
 
   // Security/Privacy tabs read from the server on first open.
   useEffect(() => {
@@ -726,7 +707,7 @@ export default function SettingsPage() {
           </p>
 
           {waLink && (
-            <Modal label="Connect WhatsApp" onClose={() => setWaLink(null)} panelClassName="w-full max-w-110">
+            <Modal label="Connect WhatsApp" onClose={closeWhatsAppConnect} panelClassName="w-full max-w-110">
               <Card className="p-6">
                 <h2 className="text-lg font-semibold text-navy">Connect WhatsApp</h2>
                 {waExpired ? (
@@ -736,7 +717,7 @@ export default function SettingsPage() {
                       one and try again — it only takes a moment.
                     </p>
                     <div className="mt-5 flex justify-end gap-2">
-                      <Button variant="ghost" onClick={() => setWaLink(null)}>
+                      <Button variant="ghost" onClick={closeWhatsAppConnect}>
                         Not now
                       </Button>
                       <Button onClick={startWhatsAppConnect}>Get a new code</Button>

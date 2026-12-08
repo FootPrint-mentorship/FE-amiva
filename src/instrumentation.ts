@@ -6,14 +6,14 @@
  */
 import * as Sentry from "@sentry/nextjs";
 
-import { scrubBreadcrumb, scrubEvent } from "@/lib/sentry-scrub";
+import { SENTRY_DATA_COLLECTION, scrubBreadcrumb, scrubEvent } from "@/lib/sentry-scrub";
 
 export function register() {
   if (!process.env.NEXT_PUBLIC_SENTRY_DSN) return;
   Sentry.init({
     dsn: process.env.NEXT_PUBLIC_SENTRY_DSN,
     environment: process.env.NEXT_PUBLIC_SENTRY_ENVIRONMENT ?? "production",
-    sendDefaultPii: false,
+    dataCollection: SENTRY_DATA_COLLECTION,
     tracesSampleRate: 0,
     beforeSend: (event) => scrubEvent(event),
     beforeBreadcrumb: (crumb) => scrubBreadcrumb(crumb),

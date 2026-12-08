@@ -1,8 +1,10 @@
 import { describe, it, expect } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { CtaPair } from "@/components/marketing/cta-pair";
 import { FaqAccordion } from "@/components/marketing/faq";
+import { MarketingHeader } from "@/components/marketing/header";
+import { setSession } from "@/test/fake-api";
 import { LegalProse } from "@/components/marketing/legal-prose";
 import HomePage from "@/app/(marketing)/page";
 
@@ -16,6 +18,25 @@ describe("CtaPair — the two conversion paths", () => {
       "href",
       "/register"
     );
+  });
+});
+
+describe("Marketing header on phones", () => {
+  it("the menu leads with WhatsApp; log in and sign-up are plain links", async () => {
+    setSession(false); // a signed-out visitor
+    render(<MarketingHeader />);
+    await userEvent.click(screen.getByRole("button", { name: "Open menu" }));
+    const menu = document.getElementById("mobile-nav") as HTMLElement;
+    const wa = within(menu).getByRole("link", { name: /Start on WhatsApp/ });
+    expect(wa).toHaveAttribute("href", expect.stringMatching(/^https:\/\/wa\.me\//));
+    expect(wa).toHaveAttribute("target", "_blank");
+    expect(within(menu).getByRole("link", { name: "Create free account" })).toHaveAttribute(
+      "href",
+      "/register"
+    );
+    expect(within(menu).getByRole("link", { name: "Log in" })).toHaveAttribute("href", "/login");
+    // The old second primary button is gone from the phone menu.
+    expect(within(menu).queryByRole("link", { name: /Get started/ })).not.toBeInTheDocument();
   });
 });
 

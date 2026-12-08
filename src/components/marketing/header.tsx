@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useState, useSyncExternalStore } from "react";
 import { Logo } from "@/components/logo";
 import { WA_LINK } from "@/lib/site";
-import { Menu, X } from "lucide-react";
+import { Menu, MessageCircle, X } from "lucide-react";
 import { sessionActive } from "@/lib/data/auth";
 
 // The ONLY stateful part of the marketing shell (mobile drawer + session
@@ -158,23 +158,38 @@ export function MarketingHeader() {
                   <span aria-hidden>→</span>
                 </Link>
               ) : (
-                <>
-                  <Link
-                    href="/login"
-                    className="flex-1 inline-flex h-11 items-center justify-center rounded-full border border-line text-sm font-medium text-navy"
+                // Phones: WhatsApp is the one primary action. Log in and
+                // account creation stay reachable as plain links below it.
+                <div className="flex w-full flex-col items-center gap-3">
+                  <a
+                    href={WA_LINK}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    data-umami-event="cta-start-whatsapp"
+                    data-umami-event-placement="header-mobile"
+                    className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-full bg-indigo-900 text-sm font-semibold text-white"
+                    onClick={() => setMobileOpen(false)}
                   >
-                    Log in
-                  </Link>
-                  <Link
-                    href="/register"
-                data-umami-event="cta-create-account"
-                data-umami-event-placement="header"
-                    className="flex-1 inline-flex h-11 items-center justify-center gap-1 rounded-full bg-indigo-900 text-sm font-semibold text-white"
-                  >
-                    <span>Get started</span>
-                    <span aria-hidden>→</span>
-                  </Link>
-                </>
+                    <MessageCircle className="size-5" aria-hidden />
+                    Start on WhatsApp
+                  </a>
+                  <div className="flex items-center gap-5 text-sm font-medium text-navy">
+                    <Link
+                      href="/login"
+                      className="inline-flex min-h-11 items-center underline underline-offset-4"
+                    >
+                      Log in
+                    </Link>
+                    <Link
+                      href="/register"
+                      data-umami-event="cta-create-account"
+                      data-umami-event-placement="header-mobile"
+                      className="inline-flex min-h-11 items-center underline underline-offset-4"
+                    >
+                      Create free account
+                    </Link>
+                  </div>
+                </div>
               )}
             </div>
           </div>

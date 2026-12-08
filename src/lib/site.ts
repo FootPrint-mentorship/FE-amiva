@@ -3,6 +3,12 @@ export const WA_BOT_NUMBER =
 
 export const SUPPORT_EMAIL = "support@tryamiva.com";
 
+/** The registered company behind Amiva (CAC, incorporated 12 Nov 2026).
+ * Shown in the footer and the legal pages; payment providers check for it. */
+export const COMPANY_NAME = "AMIVA LIMITED";
+export const COMPANY_RC = "10004783";
+export const COMPANY_LINE = `${COMPANY_NAME}, RC ${COMPANY_RC}`;
+
 /**
  * WhatsApp deep link with a pre-filled greeting. The bracketed tag at the
  * end is the acquisition SOURCE: the backend records it on first contact
@@ -21,3 +27,13 @@ export function waLink(source = "web"): string {
 
 /** Default link for the marketing site. */
 export const WA_LINK = waLink("web");
+
+/**
+ * WhatsApp deep link with a whole message prefilled, for people whose chat is
+ * already linked (for example "send your first reminder"). No source tag:
+ * attribution only matters on first contact, and a tag here would end up
+ * inside the reminder's text.
+ */
+export function waMessageLink(text: string): string {
+  return `https://wa.me/${WA_BOT_NUMBER}?text=${encodeURIComponent(text)}`;
+}

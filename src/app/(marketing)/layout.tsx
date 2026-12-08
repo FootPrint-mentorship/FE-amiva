@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Logo } from "@/components/logo";
-import { WA_LINK } from "@/lib/site";
+import { COMPANY_LINE, WA_LINK } from "@/lib/site";
 import { MessageCircle } from "lucide-react";
 import { Year } from "@/components/year";
 import { CtaPair } from "@/components/marketing/cta-pair";
@@ -129,7 +129,7 @@ export default function MarketingLayout({
           {/* Footer bottom */}
           <div className="relative z-[2] mt-11.25 flex flex-wrap items-center justify-between gap-3 border-t border-lavender-100 px-6 py-5 text-[11px] text-ink-soft md:px-13.5">
             <span>
-              © <Year /> Amiva. All rights reserved.
+              © <Year /> {COMPANY_LINE}. All rights reserved.
             </span>
             <span className="flex gap-4.5">
               <Link href="/privacy-policy" className="hover:text-navy">

@@ -28,7 +28,9 @@ declare global {
 export const EVENTS = {
   signupCompleted: "signup-completed", // data: { method: "email" | "google" }
   loginCompleted: "login-completed",
-  whatsappLinked: "whatsapp-linked", // data: { via: "deep-link" | "settings" }
+  whatsappConnectStarted: "whatsapp-connect-started", // data: { from: "onboarding" }
+  whatsappLinked: "whatsapp-linked", // data: { via: "deep-link" | "settings" | "onboarding" }
+  whatsappConnectSkipped: "whatsapp-connect-skipped", // data: { from: "onboarding" }
   onboardingFinished: "onboarding-finished", // data: { step: number }
   firstRequestSent: "first-request-sent",
 } as const;

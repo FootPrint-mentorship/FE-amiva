@@ -12,30 +12,28 @@ import {
   ListChecks,
   MessageCircle,
   Send,
-  Smartphone,
 } from "lucide-react";
+import { QRCodeSVG } from "qrcode.react";
 import { Logo } from "@/components/logo";
 import { BrandPanel } from "@/components/brand-panel";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
-import { OtpInput } from "@/components/ui/otp-input";
-import { PhoneField } from "@/components/ui/phone-field";
 import { toast } from "@/components/ui/toast";
 import { cn } from "@/lib/cn";
-import { buildE164 } from "@/lib/phone";
-import { waLink } from "@/lib/site";
+import { waLink, waMessageLink } from "@/lib/site";
 import { EVENTS, track } from "@/lib/analytics";
 import { sendAssistantMessage } from "@/lib/data/assistant";
 import { connectGoogle } from "@/lib/data/integrations";
-import { api, ApiError } from "@/lib/api/client";
+import { api } from "@/lib/api/client";
+import { completePendingLink } from "@/lib/data/linking";
+import { useWhatsAppConnect } from "@/lib/use-whatsapp-connect";
 import { setAuthed } from "@/lib/session";
 import { useStore } from "@/lib/store";
 import { settingsStore } from "@/lib/stores";
-import {
-  sendPhoneCode as sendPhoneCodeApi,
-  verifyPhoneCode,
-} from "@/lib/data/settings";
+
+// Index of the Connect WhatsApp step in the wizard.
+const WHATSAPP_STEP = 2;
 
 // Internal ids stay English (working_hours maps them to ISO weekday numbers,
 // Mon=1); only the labels are localized.
@@ -81,7 +79,7 @@ export default function OnboardingPage() {
   const steps = [
     t("stepWelcome"),
     t("stepPreferences"),
-    t("stepPhone"),
+    t("stepWhatsApp"),
     t("stepCalendar"),
     t("stepFirst"),
   ];
@@ -147,17 +145,53 @@ export default function OnboardingPage() {
       .finally(() => setTrying(false));
   };
 
-  // phone verification (skippable — OTP goes only to the channel being verified)
-  const [phoneStage, setPhoneStage] = useState<"idle" | "sent">("idle");
-  const [phoneOtp, setPhoneOtp] = useState("");
-  // A number the account already carries (registered with one) can be verified
-  // as-is; otherwise the user must enter one here — without this the step sent
-  // an empty send-code and 422'd with only a misleading "try again" toast.
-  const [newCc, setNewCc] = useState("+234");
-  const [newPhone, setNewPhone] = useState("");
-  const [phoneErr, setPhoneErr] = useState("");
-  const [sendingPhone, setSendingPhone] = useState(false);
-  const hasNumberOnFile = Boolean(settings.phone);
+  // Connect WhatsApp (step 3). The link code, the poll and the expiry live in
+  // useWhatsAppConnect, shared with Settings. A reminder can only reach
+  // WhatsApp once the chat is linked, so this step replaced the old phone
+  // OTP, which verified a number without linking anything.
+  const whatsappLinked = settings.integrations.whatsapp;
+  const wa = useWhatsAppConnect({
+    onLinked: () => {
+      track(EVENTS.whatsappLinked, { via: "onboarding" });
+      toast(t("waLinkedToast"));
+      // Let the success state show, then move on if they are still here.
+      window.setTimeout(
+        () => setStep((cur) => (cur === WHATSAPP_STEP ? cur + 1 : cur)),
+        1500
+      );
+    },
+  });
+
+  // A visitor who came from Amiva's WhatsApp sign-up link has a token waiting
+  // (stashed by /link before they had an account). Bind it first, so step 3
+  // shows "connected" instead of asking them to connect again.
+  const [pendingChecked, setPendingChecked] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    completePendingLink().then((linked) => {
+      if (!alive) return;
+      if (linked) track(EVENTS.whatsappLinked, { via: "deep-link" });
+      setPendingChecked(true);
+    });
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  // Mint the code as soon as the step opens, so the first thing a phone user
+  // sees is one button that opens WhatsApp. A failure stops here (no retry
+  // loop); the step then offers "Try again".
+  // (Deferred callback, not the effect body: setState-in-effect idiom.)
+  const { link: waCode, starting: waStarting, failed: waFailed, start: startWa } = wa;
+  useEffect(() => {
+    if (step !== WHATSAPP_STEP || !pendingChecked || whatsappLinked) return;
+    if (waCode || waStarting || waFailed) return;
+    const tm = setTimeout(() => {
+      track(EVENTS.whatsappConnectStarted, { from: "onboarding" });
+      startWa();
+    }, 0);
+    return () => clearTimeout(tm);
+  }, [step, pendingChecked, whatsappLinked, waCode, waStarting, waFailed, startWa]);
 
   const next = () => setStep((s) => Math.min(s + 1, steps.length - 1));
   const back = () => setStep((s) => Math.max(s - 1, 0));
@@ -168,53 +202,9 @@ export default function OnboardingPage() {
     router.push("/app/today");
   };
 
-  const sendPhoneCode = () => {
-    // Verify a number already on the account; the field path uses its own
-    // handler so the two never send an empty body.
-    setPhoneStage("sent");
-    sendPhoneCodeApi()
-      .then(() => toast(t("codeSentToast")))
-      .catch(() => {
-        setPhoneStage("idle");
-        toast(t("codeFailedToast"), { tone: "error" });
-      });
-  };
-
-  const sendCodeToNewNumber = () => {
-    const digits = newPhone.replace(/[\s()-]/g, "");
-    if (digits.length < 7) {
-      setPhoneErr(t("errorEnterFull"));
-      return;
-    }
-    setPhoneErr("");
-    setSendingPhone(true);
-    sendPhoneCodeApi(buildE164(newCc, digits))
-      .then(() => setPhoneStage("sent"))
-      .catch((err) =>
-        setPhoneErr(
-          err instanceof ApiError && err.code === "CONFLICT"
-            ? t("errorPhoneConflict")
-            : err instanceof ApiError && err.details?.reason === "not_on_whatsapp"
-              ? t("errorNotOnWhatsApp")
-              : t("codeFailedToast")
-        )
-      )
-      .finally(() => setSendingPhone(false));
-  };
-
-  const onPhoneOtp = (code: string) => {
-    setPhoneOtp(code);
-    if (code.length === 6) {
-      verifyPhoneCode(code)
-        .then(() => {
-          toast(t("phoneVerifiedToast"));
-          next();
-        })
-        .catch(() => {
-          setPhoneOtp("");
-          toast(t("codeMismatchToast"), { tone: "error" });
-        });
-    }
+  const skipWhatsApp = () => {
+    track(EVENTS.whatsappConnectSkipped, { from: "onboarding" });
+    next();
   };
 
   return (
@@ -434,19 +424,22 @@ export default function OnboardingPage() {
             </Card>
           )}
 
-          {/* 3 · Verify phone (skippable; OTP only to the chosen medium) */}
-          {step === 2 && (
+          {/* 3 · Connect WhatsApp (skippable; reminders go by email until then) */}
+          {step === WHATSAPP_STEP && (
             <Card className="p-8">
-              <span className="flex size-12 items-center justify-center rounded-[14px] bg-indigo-50">
-                <Smartphone className="size-6 text-indigo-900" aria-hidden />
+              <span className="flex size-12 items-center justify-center rounded-[14px] bg-whatsapp-bubble/60">
+                <MessageCircle className="size-6 text-whatsapp" aria-hidden />
               </span>
               <h1 className="mt-4 text-2xl font-semibold tracking-tight text-navy">
-                {t("phoneTitle")}
+                {t("waTitle")}
               </h1>
-              {settings.phoneVerified ? (
+              {whatsappLinked ? (
                 <>
-                  <p className="mt-5 flex items-center gap-2 rounded-control bg-success/10 px-4 py-3 text-sm font-medium text-success">
-                    <Check className="size-4" aria-hidden /> {t("phoneAlreadyVerified")}
+                  <p
+                    className="mt-5 flex items-center gap-2 rounded-control bg-success/10 px-4 py-3 text-sm font-medium text-success"
+                    role="status"
+                  >
+                    <Check className="size-4" aria-hidden /> {t("waConnected")}
                   </p>
                   <Button className="mt-5 w-full" size="lg" onClick={next}>
                     {t("continue")}
@@ -455,57 +448,99 @@ export default function OnboardingPage() {
               ) : (
                 <>
                   <p className="mt-2 text-sm leading-relaxed text-ink-muted">
-                    {t("phoneBody")}
+                    {t("waBody")}
                   </p>
-                  {phoneStage === "sent" ? (
-                    <div className="mt-5 rounded-xl border border-line bg-soft p-4">
-                      <p className="mb-2 text-xs text-ink-muted">{t("enterCode")}</p>
-                      <OtpInput
-                        value={phoneOtp}
-                        onChange={onPhoneOtp}
-                        label={t("phoneCode")}
-                      />
-                    </div>
-                  ) : hasNumberOnFile ? (
-                    <Button
-                      className="mt-5 w-full"
-                      size="lg"
-                      onClick={sendPhoneCode}
-                    >
-                      {t("sendToWhatsApp")}
-                    </Button>
-                  ) : (
-                    // No number on file (phone is optional at signup) — collect
-                    // one here instead of firing an empty send-code that 422s.
+                  {wa.failed ? (
                     <div className="mt-5">
-                      <PhoneField
-                        cc={newCc}
-                        phone={newPhone}
-                        onCcChange={setNewCc}
-                        onPhoneChange={(v) => {
-                          setNewPhone(v);
-                          if (phoneErr) setPhoneErr("");
-                        }}
-                        error={phoneErr || undefined}
-                      />
-                      <Button
-                        className="mt-4 w-full"
-                        size="lg"
-                        onClick={sendCodeToNewNumber}
-                        loading={sendingPhone}
-                      >
-                        {t("sendToWhatsApp")}
+                      <p className="text-sm text-danger" role="alert">
+                        {t("waFailed")}
+                      </p>
+                      <Button className="mt-3 w-full" size="lg" onClick={wa.start}>
+                        {t("waRetry")}
                       </Button>
                     </div>
+                  ) : wa.expired ? (
+                    <div className="mt-5">
+                      <p className="text-sm leading-relaxed text-ink-muted">
+                        {t("waExpired")}
+                      </p>
+                      <Button
+                        className="mt-3 w-full"
+                        size="lg"
+                        onClick={wa.start}
+                        loading={wa.starting}
+                      >
+                        {t("waNewCode")}
+                      </Button>
+                    </div>
+                  ) : wa.link ? (
+                    <div className="mt-5">
+                      {/* Desktop: the phone is a second device, so offer a QR
+                          of the same link. Hidden on phones, where the button
+                          below opens WhatsApp directly. */}
+                      <div className="mb-4 hidden items-center gap-4 rounded-xl border border-line bg-soft p-4 md:flex">
+                        <QRCodeSVG
+                          value={wa.link.wa_deep_link}
+                          size={132}
+                          marginSize={2}
+                          title={t("waQrLabel")}
+                          className="shrink-0 rounded-lg bg-white"
+                        />
+                        <p className="text-sm leading-relaxed text-ink-muted">
+                          {t("waScan")}
+                        </p>
+                      </div>
+                      <a
+                        href={wa.link.wa_deep_link}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        data-umami-event="whatsapp-connect-open"
+                        data-umami-event-placement="onboarding"
+                        className={cn(
+                          "flex h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-control px-5 text-sm font-semibold transition-colors",
+                          "bg-indigo-900 text-white hover:bg-violet-500",
+                          "md:border md:border-line md:bg-white md:text-navy md:hover:bg-soft"
+                        )}
+                      >
+                        <MessageCircle className="size-4" aria-hidden />
+                        <span className="md:hidden">{t("waOpen")}</span>
+                        <span className="hidden md:inline">{t("waOpenWeb")}</span>
+                      </a>
+                      <p className="mt-3 text-xs text-ink-muted">
+                        {/* The bot's parser requires the LINK prefix (inbound
+                            LINK_CODE_RE): the bare code would silently fail. */}
+                        {t.rich("waOrSend", {
+                          code: wa.link.code,
+                          b: (chunks) => (
+                            <span className="font-mono font-semibold text-navy">{chunks}</span>
+                          ),
+                        })}
+                      </p>
+                      <p
+                        className="mt-4 flex items-center gap-2 text-sm text-ink-muted"
+                        role="status"
+                        aria-live="polite"
+                      >
+                        <span
+                          className="size-3 animate-spin rounded-full border-2 border-cyan-500 border-t-transparent"
+                          aria-hidden
+                        />
+                        {t("waWaiting")}
+                      </p>
+                    </div>
+                  ) : (
+                    <p className="mt-5 text-sm text-ink-muted" role="status">
+                      {t("waPreparing")}
+                    </p>
                   )}
-                  <div className="mt-3">
+                  <div className="mt-5">
                     <button
-                      onClick={next}
+                      onClick={skipWhatsApp}
                       className="cursor-pointer text-sm text-ink-muted hover:text-navy"
                     >
-                      {t("skipForNow")}
+                      {t("waLater")}
                     </button>
-                    <p className="mt-1.5 text-xs text-ink-muted">{t("phoneLater")}</p>
+                    <p className="mt-1.5 text-xs text-ink-muted">{t("waLaterNote")}</p>
                   </div>
                 </>
               )}
@@ -587,18 +622,35 @@ export default function OnboardingPage() {
                     className="size-4 text-whatsapp"
                     aria-hidden
                   />
-                  {t("preferWhatsApp")}
+                  {whatsappLinked ? t("firstOnWhatsApp") : t("preferWhatsApp")}
                 </p>
-                <a
-                  href={waLink("app")}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  data-umami-event="cta-start-whatsapp"
-                  data-umami-event-placement="onboarding"
-                  className="mt-2 inline-block text-sm font-semibold text-whatsapp hover:underline"
-                >
-                  {t("openWhatsApp")}
-                </a>
+                {whatsappLinked ? (
+                  // Linked: open the chat with a real reminder ready to send.
+                  // That first reminder, not this wizard, is what activation
+                  // means. No source tag in the text (it would become part of
+                  // the reminder).
+                  <a
+                    href={waMessageLink(t("tryDefault"))}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    data-umami-event="cta-first-reminder-whatsapp"
+                    data-umami-event-placement="onboarding"
+                    className="mt-3 inline-flex min-h-11 items-center gap-2 rounded-control bg-whatsapp px-4 text-sm font-semibold text-white hover:opacity-90"
+                  >
+                    {t("firstOnWhatsAppCta")}
+                  </a>
+                ) : (
+                  <a
+                    href={waLink("app")}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    data-umami-event="cta-start-whatsapp"
+                    data-umami-event-placement="onboarding"
+                    className="mt-2 inline-block text-sm font-semibold text-whatsapp hover:underline"
+                  >
+                    {t("openWhatsApp")}
+                  </a>
+                )}
               </div>
               <Button className="mt-6 w-full" size="lg" onClick={finishToApp}>
                 {t("goDashboard")}

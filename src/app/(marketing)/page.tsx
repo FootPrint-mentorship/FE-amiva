@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import {
@@ -17,6 +18,10 @@ import { faqs } from "@/components/marketing/faq-data";
 import { IntegrationsChaos } from "@/components/marketing/integrations";
 import { Reveal } from "@/components/marketing/reveal";
 import { WA_LINK } from "@/lib/site";
+
+export const metadata: Metadata = {
+  alternates: { canonical: "/" },
+};
 
 const practical = [
   {
