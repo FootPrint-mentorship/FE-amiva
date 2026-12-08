@@ -61,6 +61,8 @@ import {
 } from "@/lib/data/auth";
 import { unlinkWhatsApp } from "@/lib/data/linking";
 import { useWhatsAppConnect } from "@/lib/use-whatsapp-connect";
+import { QRCodeSVG } from "qrcode.react";
+import { WA_BOT_DISPLAY } from "@/lib/site";
 import { EVENTS, track } from "@/lib/analytics";
 import { PasswordField } from "@/components/ui/password-field";
 import { deleteAccount, privacyOverview, runExport, saveBlob, type DataCount } from "@/lib/data/privacy";
@@ -726,38 +728,64 @@ export default function SettingsPage() {
                 ) : (
                   <>
                     <p className="mt-2 text-sm leading-relaxed text-ink-muted">
-                      Open WhatsApp and send the message we&apos;ve prefilled.
-                      Amiva links the number you send it from — no code to copy,
-                      nothing else to do.
+                      Send Amiva one message on WhatsApp so it knows which chat
+                      is yours. Amiva links the number you send it from.
                     </p>
+                    {/* Same rule as onboarding: the QR shows on anything
+                        driven by a mouse, whatever the window width. */}
+                    <div className="mt-4 hidden items-center gap-4 rounded-xl border border-line bg-soft p-4 pointer-fine:flex">
+                      <QRCodeSVG
+                        value={waLink.wa_deep_link}
+                        size={116}
+                        marginSize={2}
+                        title="QR code that opens WhatsApp with your message ready"
+                        className="shrink-0 rounded-lg bg-white"
+                      />
+                      <p className="text-sm leading-relaxed text-ink-muted">
+                        Scan this with your phone&apos;s camera. WhatsApp opens
+                        with the message ready, and you tap send.
+                      </p>
+                    </div>
                     <a
                       href={waLink.wa_deep_link}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="mt-4 flex h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-control bg-indigo-900 px-5 text-sm font-semibold text-white transition-colors hover:bg-violet-500"
+                      className={cn(
+                        "mt-4 flex h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-control px-5 text-sm font-semibold transition-colors",
+                        "bg-indigo-900 text-white hover:bg-violet-500",
+                        "pointer-fine:border pointer-fine:border-line pointer-fine:bg-white pointer-fine:text-navy pointer-fine:hover:bg-soft"
+                      )}
                     >
                       <MessageCircle className="size-4" aria-hidden />
-                      Open WhatsApp
+                      <span className="pointer-fine:hidden">Open WhatsApp</span>
+                      <span className="hidden pointer-fine:inline">
+                        Open WhatsApp on this computer
+                      </span>
                     </a>
-                    <p className="mt-3 text-xs text-ink-muted">
-                      {/* The bot's parser requires the LINK prefix (inbound
-                          LINK_CODE_RE) — the bare code would silently fail. */}
-                      On another device? Send{" "}
-                      <span className="font-mono font-semibold text-navy">
+                    {/* The bot also accepts the code alone (inbound
+                        link_code_in); the full message is what every backend
+                        version understands. */}
+                    <div className="mt-4 rounded-xl border border-line p-3">
+                      <p className="text-xs leading-relaxed text-ink-muted">
+                        Or type this message to Amiva on WhatsApp at{" "}
+                        {WA_BOT_DISPLAY}. Send all of it, including the word
+                        LINK:
+                      </p>
+                      <p className="mt-2 select-all rounded-lg bg-soft px-3 py-2 text-center font-mono text-base font-semibold tracking-wide text-navy">
                         LINK {waLink.code}
-                      </span>{" "}
-                      to Amiva on WhatsApp instead.
-                    </p>
+                      </p>
+                    </div>
                     <p
                       className="mt-4 flex items-center gap-2 text-sm text-ink-muted"
                       role="status"
                       aria-live="polite"
                     >
                       <span
-                        className="size-3 animate-spin rounded-full border-2 border-cyan-500 border-t-transparent"
+                        className="size-2 shrink-0 animate-pulse rounded-full bg-cyan-500"
                         aria-hidden
                       />
-                      Waiting for your message — this updates by itself.
+                      Waiting for your WhatsApp message. This updates by itself
+                      when it arrives.
                     </p>
                   </>
                 )}

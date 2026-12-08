@@ -1,6 +1,13 @@
 export const WA_BOT_NUMBER =
   process.env.NEXT_PUBLIC_WA_BOT_NUMBER ?? "2349058155331";
 
+/** The bot's number as people read and dial it, e.g. "+234 905 815 5331".
+ * Shown beside the typed link code, for people who are not using the button
+ * or the QR and have to find the chat themselves. */
+export const WA_BOT_DISPLAY = /^234\d{10}$/.test(WA_BOT_NUMBER)
+  ? `+234 ${WA_BOT_NUMBER.slice(3, 6)} ${WA_BOT_NUMBER.slice(6, 9)} ${WA_BOT_NUMBER.slice(9)}`
+  : `+${WA_BOT_NUMBER}`;
+
 export const SUPPORT_EMAIL = "support@tryamiva.com";
 
 /** The registered company behind Amiva (CAC, incorporated 12 Nov 2026).

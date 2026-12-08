@@ -90,9 +90,13 @@ describe("Onboarding: Connect WhatsApp step", () => {
     expect(
       screen.getByTitle("QR code that opens WhatsApp with your message ready")
     ).toBeInTheDocument();
-    // The bot's parser only accepts "LINK <code>": never show the bare code.
+    // Typing it by hand: the whole message as one block, the number to send
+    // it to, and a line saying the word LINK is part of it.
     expect(screen.getByText("LINK LNK0TESTCD")).toBeInTheDocument();
-    expect(screen.getByText(/Waiting for your message/)).toBeInTheDocument();
+    expect(
+      screen.getByText(/at \+234 905 815 5331\. Send all of it, including the word LINK/)
+    ).toBeInTheDocument();
+    expect(screen.getByText(/Waiting for your WhatsApp message/)).toBeInTheDocument();
     // The phone OTP is gone from onboarding.
     expect(screen.queryByRole("button", { name: /Send code/ })).not.toBeInTheDocument();
   });
