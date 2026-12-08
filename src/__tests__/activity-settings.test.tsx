@@ -135,10 +135,16 @@ describe("WhatsApp linking (web-initiated, spec §3.2)", () => {
       "https://wa.me/2349058155331?text=LNK0TESTCD"
     );
     expect(open).toHaveAttribute("target", "_blank");
-    // The bot's parser only accepts "LINK <code>" — the fallback copy must
-    // include the prefix, never the bare code.
-    expect(within(dialog).getByText(/LINK LNK0TESTCD/)).toBeInTheDocument();
-    expect(within(dialog).getByText(/Waiting for your message/)).toBeInTheDocument();
+    // The same three ways in as onboarding: the QR, the button, and the whole
+    // message to type by hand with the number to send it to.
+    expect(
+      within(dialog).getByTitle("QR code that opens WhatsApp with your message ready")
+    ).toBeInTheDocument();
+    expect(within(dialog).getByText("LINK LNK0TESTCD")).toBeInTheDocument();
+    expect(
+      within(dialog).getByText(/\+234 905 815 5331\. Send all of it, including the word/)
+    ).toBeInTheDocument();
+    expect(within(dialog).getByText(/Waiting for your WhatsApp message/)).toBeInTheDocument();
   });
 
   it("unlinking calls the server and only then flips the store (no local-only lie)", async () => {

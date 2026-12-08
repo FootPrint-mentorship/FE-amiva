@@ -21,7 +21,7 @@ import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { toast } from "@/components/ui/toast";
 import { cn } from "@/lib/cn";
-import { waLink, waMessageLink } from "@/lib/site";
+import { WA_BOT_DISPLAY, waLink, waMessageLink } from "@/lib/site";
 import { EVENTS, track } from "@/lib/analytics";
 import { sendAssistantMessage } from "@/lib/data/assistant";
 import { connectGoogle } from "@/lib/data/integrations";
@@ -475,10 +475,13 @@ export default function OnboardingPage() {
                     </div>
                   ) : wa.link ? (
                     <div className="mt-5">
-                      {/* Desktop: the phone is a second device, so offer a QR
-                          of the same link. Hidden on phones, where the button
-                          below opens WhatsApp directly. */}
-                      <div className="mb-4 hidden items-center gap-4 rounded-xl border border-line bg-soft p-4 md:flex">
+                      {/* A computer (anything driven by a mouse): the phone is a
+                          second device, so offer a QR of the same link. Keyed
+                          on the pointer, not the width: a narrow desktop
+                          window used to lose the QR and show only a spinner
+                          (first live test, 8 Dec 2026). Hidden on touch
+                          screens, where the button opens WhatsApp directly. */}
+                      <div className="mb-4 hidden items-center gap-4 rounded-xl border border-line bg-soft p-4 pointer-fine:flex">
                         <QRCodeSVG
                           value={wa.link.wa_deep_link}
                           size={132}
@@ -499,30 +502,35 @@ export default function OnboardingPage() {
                         className={cn(
                           "flex h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-control px-5 text-sm font-semibold transition-colors",
                           "bg-indigo-900 text-white hover:bg-violet-500",
-                          "md:border md:border-line md:bg-white md:text-navy md:hover:bg-soft"
+                          "pointer-fine:border pointer-fine:border-line pointer-fine:bg-white pointer-fine:text-navy pointer-fine:hover:bg-soft"
                         )}
                       >
                         <MessageCircle className="size-4" aria-hidden />
-                        <span className="md:hidden">{t("waOpen")}</span>
-                        <span className="hidden md:inline">{t("waOpenWeb")}</span>
+                        <span className="pointer-fine:hidden">{t("waOpen")}</span>
+                        <span className="hidden pointer-fine:inline">{t("waOpenWeb")}</span>
                       </a>
-                      <p className="mt-3 text-xs text-ink-muted">
-                        {/* The bot's parser requires the LINK prefix (inbound
-                            LINK_CODE_RE): the bare code would silently fail. */}
-                        {t.rich("waOrSend", {
-                          code: wa.link.code,
-                          b: (chunks) => (
-                            <span className="font-mono font-semibold text-navy">{chunks}</span>
-                          ),
-                        })}
-                      </p>
+                      {/* Typing it by hand: show the whole message as one
+                          block, with the number to send it to. The bot also
+                          accepts the code alone (inbound link_code_in), but
+                          the full message is what every backend version
+                          understands. */}
+                      <div className="mt-4 rounded-xl border border-line p-3">
+                        <p className="text-xs leading-relaxed text-ink-muted">
+                          {t("waOrSend", { number: WA_BOT_DISPLAY })}
+                        </p>
+                        <p className="mt-2 select-all rounded-lg bg-soft px-3 py-2 text-center font-mono text-base font-semibold tracking-wide text-navy">
+                          LINK {wa.link.code}
+                        </p>
+                      </div>
                       <p
                         className="mt-4 flex items-center gap-2 text-sm text-ink-muted"
                         role="status"
                         aria-live="polite"
                       >
+                        {/* A slow pulse, not a spinner: a spinner read as
+                            "the QR is still loading". */}
                         <span
-                          className="size-3 animate-spin rounded-full border-2 border-cyan-500 border-t-transparent"
+                          className="size-2 shrink-0 animate-pulse rounded-full bg-cyan-500"
                           aria-hidden
                         />
                         {t("waWaiting")}
