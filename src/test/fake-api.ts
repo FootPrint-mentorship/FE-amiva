@@ -62,12 +62,25 @@ const nextId = (prefix: string) => `${prefix}_${idSeq++}`;
 /** Phone number waiting for OTP verification (POST /auth/phone/send-code). */
 let pendingPhone: string | null = null;
 
+/** Lifetime of a minted WhatsApp link code (POST /link/whatsapp/code). */
+const LINK_CODE_TTL_MS = 10 * 60 * 1000;
+let linkCodeTtlMs = LINK_CODE_TTL_MS;
+let linkCodeFails = false;
+
+/** Tests can shorten the code's life (expiry) or make minting fail. */
+export function setLinkCode(opts: { ttlMs?: number; fails?: boolean }) {
+  if (opts.ttlMs !== undefined) linkCodeTtlMs = opts.ttlMs;
+  if (opts.fails !== undefined) linkCodeFails = opts.fails;
+}
+
 /** Restore the pristine fixture database + a live session. */
 export function reset() {
   db = makeDb();
   sessionFlag = true;
   pendingPhone = null;
   idSeq = 100;
+  linkCodeTtlMs = LINK_CODE_TTL_MS;
+  linkCodeFails = false;
 }
 
 /** Tests can flip the session off (e.g. signed-out flows). */
@@ -591,7 +604,8 @@ export async function api<T>(
       return {};
     }
     if (route === "POST /link/whatsapp/code") {
-      const expires = new Date(Date.now() + 10 * 60 * 1000).toISOString();
+      if (linkCodeFails) throw new ApiError("RATE_LIMITED", "Too many requests", 429);
+      const expires = new Date(Date.now() + linkCodeTtlMs).toISOString();
       return {
         code: "LNK0TESTCD",
         wa_deep_link: "https://wa.me/2349058155331?text=LNK0TESTCD",

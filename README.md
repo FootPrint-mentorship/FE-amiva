@@ -2,7 +2,7 @@
 
 The web app for **Amiva**, a reminder service that lives in WhatsApp. One Next.js app holds both the public marketing site (`/`, `/terms`, `/privacy-policy`) and the signed-in dashboard (`/app/*`). It talks to the backend (`../BE-amiva`) through the REST API only and holds no secrets.
 
-**Status (8 Dec 2026):** live at [tryamiva.com](https://tryamiva.com) on Netlify, deploys from `main` · Next.js 16, React 19, TypeScript strict, Tailwind v4, next-intl · 168 unit tests · web languages en, fr, it, es, pt, tr (signup, onboarding and link pages; the dashboard itself is English).
+**Status (8 Dec 2026):** live at [tryamiva.com](https://tryamiva.com) on Netlify, deploys from `main` · Next.js 16, React 19, TypeScript strict, Tailwind v4, next-intl · 174 unit tests · web languages en, fr, it, es, pt, tr (signup, onboarding and link pages; the dashboard itself is English).
 
 ## Documents
 
@@ -27,7 +27,7 @@ Start the backend first with `docker compose up` in `../BE-amiva`. Local test lo
 ```bash
 npx tsc --noEmit       # type-check
 npm run lint           # eslint
-npm test               # vitest, 168 tests
+npm test               # vitest, 174 tests
 npm run build          # production build
 npm run gen:api        # regenerate src/lib/api/schema.d.ts after the backend contract changes
 node scripts/make-og.mjs   # re-render public/og.png after changing the headline (scripts/og-template.html)
@@ -47,7 +47,7 @@ node scripts/make-og.mjs   # re-render public/og.png after changing the headline
 
 ## Security posture
 
-Reviewed against the OWASP Top 10 on 2 Nov 2026. In place: security headers on every route (frame denial, nosniff, referrer policy, permissions policy, HSTS), OAuth `state` on Google sign-in, Sentry scrubbing of emails, phone numbers and secret query parameters, access token in memory with a rotating refresh token. Open items (a Content-Security-Policy, httpOnly-cookie sessions, a dev-tooling version bump) are listed in AGENTS.md → Current state.
+Reviewed against the OWASP Top 10 on 2 Nov 2026. In place: security headers on every route (frame denial, nosniff, referrer policy, permissions policy, HSTS), OAuth `state` on Google sign-in, Sentry scrubbing of emails, phone numbers and secret query parameters, access token in memory with a rotating refresh token. `npm audit` reports no known vulnerabilities as of 8 Dec 2026. Open items (a Content-Security-Policy, httpOnly-cookie sessions) are listed in AGENTS.md → Current state.
 
 ## Search indexing
 
